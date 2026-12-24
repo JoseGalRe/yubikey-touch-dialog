@@ -1,0 +1,5 @@
+<gresources>
+  <gresource prefix="/org/yubikey/dialog/icons">
+    <file>yubikey-touch-symbolic.svg</file>
+  </gresource>
+</gresources>

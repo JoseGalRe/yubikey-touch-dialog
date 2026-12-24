@@ -1,0 +1,11 @@
+[package]
+name = "yubikey-touch-dialog"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.9.2", features = ["v1_5", "gtk_v4_10"] }
+glib-unix = "0.22.8"
+rustix.workspace = true
+yubikey-detector = { path = "../detector" }
