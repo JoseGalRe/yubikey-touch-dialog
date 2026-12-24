@@ -4,6 +4,57 @@ A Linux desktop reminder for WebAuthn and SSH operations that need a touch on a 
 The monitor listens for user presence requests without starting an authentication or writing to the key.
 Other FIDO operations can trigger the same reminder.
 
+## How it works
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/architecture-light.svg" />
+    <img src="docs/assets/architecture-dark.svg" width="100%" alt="A browser or SSH client talks directly to the security key. The monitor reads FIDO reports, opens a temporary GTK reminder when a touch is needed and closes it after the final response." />
+  </picture>
+</p>
+
+The monitor starts the GTK window in a separate process only when a key needs a touch.
+The window closes 200 ms after the final response, freeing its memory. A request expires after two seconds
+without an update.
+
+## WebAuthn and SSH reminders
+
+<p align="center">
+  <img src="docs/assets/webauthn.png" width="48%" alt="WebAuthn reminder showing Firefox as a possible requester">
+  <img src="docs/assets/ssh.png" width="48%" alt="SSH reminder showing the SSH helper and the Interrupt SSH button">
+</p>
+
+The screenshots use example processes and commands. **Hide** dismisses the reminder and leaves the request running.
+The dialog lists possible requesters based on which of your processes have the Yubico device open.
+Command arguments may contain sensitive information. Verify the operation independently before touching the key.
+
+**Interrupt SSH…** requires confirmation, a single pending request and one verified candidate at
+`/usr/lib/ssh/ssh-sk-helper`. A change to the request invalidates the action. Distributions that install the helper
+elsewhere still get reminders without the interrupt action.
+
+## Install a release
+
+Download `SHA256SUMS` and the file for your system from [GitHub Releases](https://github.com/JoseGalRe/yubikey-touch-dialog/releases).
+Keep both in the same directory. Verify the file before running or installing it:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+Check that your chosen file is listed as `OK`.
+
+- **Linux x86-64 or ARM64:** Download the executable ending in `-linux-x86_64` or `-linux-aarch64` to match `uname -m`.
+  Rename it to `yubikey-touch-dialog`, run `chmod +x yubikey-touch-dialog`, then `./yubikey-touch-dialog --demo`.
+  The executable dynamically links to system libraries, including GTK 4.10+ and libadwaita 1.5+.
+- **Ubuntu 24.04:** Choose the `.deb` matching `dpkg --print-architecture` (`amd64` or `arm64`).
+  Run `sudo apt install ./<filename>.deb` with the downloaded filename.
+- **Arch Linux or Arch Linux ARM:** Choose the `.pkg.tar.zst` matching `uname -m` (`x86_64` or `aarch64`).
+  Run `sudo pacman -U ./<filename>.pkg.tar.zst` with the downloaded filename.
+
+Both standalone executables and `.deb` packages are built on Ubuntu 24.04. Other distributions need compatible
+system libraries. Both package formats include the optional [systemd user service](#start-at-login).
+
 ## Build and run
 
 Install Rust with Cargo, `pkg-config`, `glib-compile-resources`, and the development files for GTK 4.10 or later
@@ -22,10 +73,9 @@ target/release/yubikey-touch-dialog --fido
 - `--fido` starts the monitor. This is also the default when you omit the arguments.
   Run one monitor per desktop session as your regular user to avoid duplicate reminders.
 
-### Arch Linux
+## Start at login
 
-The [Arch packaging guide](packaging/aur/README.md) covers local builds and the optional systemd user service.
-After installation, enable the monitor from your graphical session:
+After installing a package, enable the monitor in a desktop session that starts `graphical-session.target`:
 
 ```sh
 systemctl --user daemon-reload
@@ -48,20 +98,12 @@ LANGUAGE=es target/release/yubikey-touch-dialog --demo
 
 The executable embeds the translations from `crates/dialog/src/i18n/`.
 
-## How it works
+## Development
 
 The detector in `crates/detector` tracks device connections, removals, and permission changes.
-It reads up to nine bytes from each report on a verified FIDO interface. A request expires after two seconds
-without an update. The reminder closes 200 ms after the final response. The same executable runs the window
-in a temporary process so the desktop can reclaim its memory when the window closes.
-
-The dialog lists possible requesters based on which of your processes have the Yubico device open.
-Command arguments may contain sensitive information. Verify the operation independently before touching the key.
-
-Hiding the reminder leaves authentication running. Interrupting SSH requires your confirmation, a single pending
-request, and one verified candidate at `/usr/lib/ssh/ssh-sk-helper`. A change to the request invalidates the action.
-
-## Development
+It reads up to nine bytes from each report on a verified FIDO interface.
+See the [Arch packaging guide](packaging/aur/README.md) for local builds and release preparation.
+On Ubuntu 24.04 with `dpkg-dev` and `jq`, run `bash packaging/deb/build.sh` after the release build to create a `.deb`.
 
 ```sh
 cargo test --locked --workspace

@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 394" role="img" aria-labelledby="title desc">
+  <title id="title">YubiKey Touch Dialog architecture</title>
+  <desc id="desc">WebAuthn and SSH clients talk directly to the key. A read-only monitor recognizes FIDO2 and U2F touch requests, identifies possible requesters and launches a temporary GTK window. Hiding the window leaves authentication running.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#0b0d13"/>
+      <stop offset="1" stop-color="#111622"/>
+    </linearGradient>
+    <style>
+      text { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #e2e8f0; }
+      .title { font-size: 15px; font-weight: 700; fill: #f8fafc; }
+      .sub { font-size: 12px; fill: #cbd5e1; }
+      .mono { font: 12px ui-monospace, Menlo, Consolas, monospace; }
+      .blue { fill: #93c5fd; }
+      .gold { fill: #fcd34d; }
+      .green { fill: #6ee7b7; }
+      .purple { fill: #c4b5fd; }
+      .panel { fill: #171b26; stroke-width: 1; }
+      .stage { fill: currentColor; fill-opacity: .11; stroke: currentColor; stroke-width: 1.5; opacity: 0; }
+      .link { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .signal { stroke-dasharray: 8 48; opacity: 0; }
+      .flow { stroke-dasharray: 6 6; }
+      @media (prefers-reduced-motion: no-preference) {
+        .flow { animation: travel 1.2s linear infinite; }
+        .ring { animation: pulse 1.8s ease-in-out infinite; }
+        .stage { animation: stage 7.2s ease-in-out infinite; }
+        .signal { animation: pass 7.2s linear infinite; }
+        .open { animation-delay: 2.4s; }
+        .close { animation-delay: 4.8s; }
+      }
+      @keyframes travel { to { stroke-dashoffset: -24; } }
+      @keyframes pulse { 50% { opacity: .2; } }
+      @keyframes stage { 0%, 36%, 100% { opacity: 0; } 6%, 27% { opacity: 1; } }
+      @keyframes pass {
+        0%, 24% { opacity: 0; stroke-dashoffset: 8; }
+        26%, 33% { opacity: 1; }
+        35%, 100% { opacity: 0; stroke-dashoffset: -44; }
+      }
+    </style>
+  </defs>
+  <rect x=".5" y=".5" width="899" height="393" rx="16" fill="url(#bg)" stroke="#29303f"/>
+
+  <!-- The application owns the authentication exchange. -->
+  <g transform="translate(18 18)">
+    <rect class="panel" width="202" height="188" rx="13" stroke="#304665"/>
+    <rect x="14" y="14" width="32" height="32" rx="8" fill="#1e3556"/>
+    <path d="M22 23h16v14H22zM22 27h16" fill="none" stroke="#60a5fa" stroke-width="1.7"/>
+    <text x="56" y="27" class="title">Application</text>
+    <text x="56" y="44" class="sub blue">Starts the request</text>
+    <g fill="#1e293b">
+      <rect x="14" y="60" width="174" height="52" rx="8"/>
+      <rect x="14" y="122" width="174" height="52" rx="8"/>
+    </g>
+    <g stroke="#60a5fa" fill="none" stroke-width="1.6">
+      <circle cx="35" cy="86" r="10"/>
+      <ellipse cx="35" cy="86" rx="4" ry="10"/>
+      <path d="M25 86h20M27 142l6 6-6 6m9-1h8"/>
+    </g>
+    <text x="56" y="83" font-weight="bold">Browser</text>
+    <text x="56" y="100" class="sub">WebAuthn sign-in</text>
+    <text x="56" y="145" font-weight="bold">SSH client</text>
+    <text x="56" y="162" class="sub">Key-based login</text>
+  </g>
+  <g transform="translate(349 18)">
+    <rect class="panel" width="202" height="188" rx="13" stroke="#675233"/>
+    <text x="101" y="29" class="title" text-anchor="middle">Security key</text>
+    <g transform="translate(101 98)" stroke="#fbbf24" fill="none">
+      <circle r="47" class="ring" stroke-dasharray="3 5" stroke-width="2"/>
+      <circle r="38" fill="#382f21" stroke-opacity=".35"/>
+      <path d="M-8-20v-14H8v14M-3-30v5m6-5v5" stroke-width="2.5"/>
+      <rect x="-15" y="-20" width="30" height="50" rx="7" stroke-width="2.5"/>
+      <circle cy="4" r="8" stroke-width="3" class="ring"/>
+      <path d="M-4 21h8" stroke-width="2.5"/>
+    </g>
+    <text x="101" y="169" text-anchor="middle" class="gold">Waiting for your touch</text>
+  </g>
+  <g transform="translate(680 18)">
+    <rect class="panel" width="202" height="188" rx="13" stroke="#265549"/>
+    <rect x="14" y="14" width="32" height="32" rx="8" fill="#153d37"/>
+    <path d="M19 30h6l4-9 4 18 4-9h4" fill="none" stroke="#34d399" stroke-width="2"/>
+    <text x="56" y="27" class="title">FIDO monitor</text>
+    <text x="56" y="44" class="sub green">Always listening</text>
+    <rect x="14" y="60" width="174" height="52" rx="8" fill="#132d2c"/>
+    <rect x="14" y="122" width="174" height="52" rx="8" fill="#132d2c"/>
+    <text x="25" y="82" class="mono green">/dev/hidraw*</text>
+    <text x="25" y="100" class="sub">Read-only · up to 9 bytes</text>
+    <text x="25" y="144" class="mono green">FIDO2 · U2F</text>
+    <text x="25" y="162" class="sub">Tracks pending requests</text>
+  </g>
+
+  <!-- The monitor observes device reports; it never relays the response. -->
+  <g text-anchor="middle">
+    <text x="284" y="79" class="mono blue">Request</text>
+    <text x="284" y="150" class="mono blue">Response</text>
+    <text x="615" y="79" class="mono gold">HID reports</text>
+    <text x="615" y="127" class="sub">Touch needed</text>
+    <text x="615" y="146" class="sub">or final reply</text>
+  </g>
+  <g fill="none" stroke-width="2" class="flow">
+    <path d="M220 94h119M349 124H230" stroke="#60a5fa"/>
+    <path d="M551 94h119" stroke="#fbbf24"/>
+  </g>
+  <path d="M339 89l9 5-9 5zM230 119l-9 5 9 5z" fill="#60a5fa"/>
+  <path d="M670 89l9 5-9 5z" fill="#fbbf24"/>
+
+  <!-- Window lifecycle. Each step remains legible without animation. -->
+  <text x="20" y="238" class="title">When a touch is needed</text>
+  <path d="M222 233H876" stroke="#334155"/>
+  <g transform="translate(18 256)">
+    <rect class="panel" width="244" height="82" rx="11" stroke="#304665"/>
+    <rect class="stage" width="244" height="82" rx="11" color="#60a5fa"/>
+    <text x="14" y="25" class="title blue">1. Identify the requester</text>
+    <text x="14" y="47">Check which processes</text>
+    <text x="14" y="65">have the Yubico device open.</text>
+  </g>
+  <g transform="translate(328 256)">
+    <rect class="panel" width="244" height="82" rx="11" stroke="#50426f"/>
+    <rect class="stage open" width="244" height="82" rx="11" color="#a78bfa"/>
+    <text x="14" y="25" class="title purple">2. Open a GTK dialog</text>
+    <text x="14" y="47">A temporary process shows</text>
+    <text x="14" y="65">the key and possible requester.</text>
+  </g>
+  <g transform="translate(638 256)">
+    <rect class="panel" width="244" height="82" rx="11" stroke="#265549"/>
+    <rect class="stage close" width="244" height="82" rx="11" color="#34d399"/>
+    <text x="14" y="25" class="title green">3. Dismiss automatically</text>
+    <text x="14" y="47">Close 200 ms after the reply or</text>
+    <text x="14" y="65">after 2 s without an update.</text>
+  </g>
+  <g class="link">
+    <path d="M273 297h44m-6-6 6 6-6 6m272-6h44m-6-6 6 6-6 6" stroke="#64748b"/>
+    <path class="signal" d="M273 297h44" stroke="#60a5fa"/>
+    <path class="signal open" d="M583 297h44" stroke="#a78bfa"/>
+  </g>
+  <text x="450" y="373" text-anchor="middle">Hide keeps authentication running. Interrupt SSH requires confirmation and a verified helper.</text>
+</svg>
