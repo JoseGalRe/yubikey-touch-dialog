@@ -7,13 +7,15 @@ name=yubikey-touch-dialog
 version=$(cargo metadata --locked --no-deps --format-version 1 | jq -er --arg name "$name" '.packages[] | select(.name == $name) | .version')
 arch=$(dpkg --print-architecture)
 
-case "$(uname -m):$arch" in
-    x86_64:amd64|aarch64:arm64) ;;
-    *) echo "Unsupported native Debian architecture: $arch" >&2; exit 1 ;;
-esac
+machine=$(uname -m)
+
+if [[ $machine:$arch != x86_64:amd64 && $machine:$arch != aarch64:arm64 ]]; then
+    echo "Unsupported native Debian architecture: $machine:$arch" >&2
+    exit 1
+fi
 
 out="$PWD/dist"
-binary="$out/$name-$version-linux-$(uname -m)"
+binary="$out/$name-$version-linux-$machine"
 package="$out/${name}_${version}-1_$arch.deb"
 work=$(mktemp -d)
 
@@ -45,7 +47,12 @@ Architecture: any
 Description: Desktop touch reminders for WebAuthn and SSH with FIDO security keys
 EOF
 dependencies=$(dpkg-shlibdeps -O "package/usr/bin/$name")
-[[ $dependencies == shlibs:Depends=?* ]]
+
+if [[ $dependencies != shlibs:Depends=?* ]]; then
+    echo "dpkg-shlibdeps did not report any shared library dependencies." >&2
+    exit 1
+fi
+
 {
     echo "Package: $name"
     echo "Version: $version-1"
@@ -58,5 +65,13 @@ dependencies=$(dpkg-shlibdeps -O "package/usr/bin/$name")
 dpkg-deb --root-owner-group --build package "$package"
 dpkg-deb --info "$package"
 dpkg-deb --extract "$package" extracted
-cmp "$binary" "extracted/usr/bin/$name"
-cmp "package/usr/lib/systemd/user/$name.service" "extracted/usr/lib/systemd/user/$name.service"
+
+if ! cmp "$binary" "extracted/usr/bin/$name"; then
+    echo "The packaged executable differs from the release binary." >&2
+    exit 1
+fi
+
+if ! cmp "package/usr/lib/systemd/user/$name.service" "extracted/usr/lib/systemd/user/$name.service"; then
+    echo "The packaged systemd unit differs from the original." >&2
+    exit 1
+fi

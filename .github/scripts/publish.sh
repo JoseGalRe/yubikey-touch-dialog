@@ -37,10 +37,18 @@ expected=(
     "$name-$version-"*-{x86_64,aarch64}.pkg.tar.zst
 )
 
-[[ ${#expected[@]} == 7 ]]
+if [[ ${#expected[@]} != 7 ]]; then
+    echo "Expected seven release assets before checksumming." >&2
+    exit 1
+fi
+
 sha256sum -- "${expected[@]}" > SHA256SUMS
 files=(*)
-[[ ${#files[@]} == 8 ]]
+
+if [[ ${#files[@]} != 8 ]]; then
+    echo "Expected eight files in dist, found ${#files[@]}." >&2
+    exit 1
+fi
 
 # The public tag endpoint excludes drafts. Include them when resuming a failed upload.
 release=$(gh api --paginate "$api/releases?per_page=100" |
@@ -54,21 +62,29 @@ fi
 
 if [[ $release == '{}' ]]; then
     gh release create "$tag" --repo "$repo" --draft --verify-tag --notes-file "$notes" --title "$tag"
-else
-    jq -e --argjson expected "$(printf '%s\n' "${files[@]}" | jq -R . | jq -s .)" \
-        '([.assets[].name] - $expected) == []' <<< "$release" >/dev/null
+elif ! jq -e --argjson expected "$(printf '%s\n' "${files[@]}" | jq -R . | jq -s .)" \
+    '([.assets[].name] - $expected) == []' <<< "$release" >/dev/null; then
+    echo "The draft contains unexpected files." >&2
+    exit 1
 fi
 
 gh release upload "$tag" "${files[@]}" --repo "$repo" --clobber
 
 assets=$(gh release view "$tag" --repo "$repo" --json assets,isDraft,databaseId)
 
-jq -e --argjson count "${#files[@]}" '.isDraft and (.assets | length == $count)' <<< "$assets" >/dev/null
+if ! jq -e --argjson count "${#files[@]}" '.isDraft and (.assets | length == $count)' <<< "$assets" >/dev/null; then
+    echo "Expected a draft with ${#files[@]} uploaded assets." >&2
+    exit 1
+fi
 
 for file in "${files[@]}"; do
     digest=$(sha256sum "$file")
-    jq -e --arg name "$file" --arg digest "sha256:${digest%% *}" \
-        'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' <<< "$assets" >/dev/null
+
+    if ! jq -e --arg name "$file" --arg digest "sha256:${digest%% *}" \
+        'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' <<< "$assets" >/dev/null; then
+        echo "Upload verification failed for $file." >&2
+        exit 1
+    fi
 done
 
 check_tag
