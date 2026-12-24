@@ -9,9 +9,10 @@ version=${version##*@}
 release="$name-$version"
 archive="packaging/aur/$release.tar.gz"
 
-# Use the working tree so local builds include changes before a release tag exists.
+# Include local edits and the images referenced by the packaged README.
 files=(
     Cargo.toml Cargo.lock LICENSE THIRD_PARTY_NOTICES README.md packaging/aur/README.md
+    docs/assets/{architecture-dark.svg,architecture-light.svg,webauthn.png,ssh.png}
     crates/detector/{Cargo.toml,src}
     crates/dialog/{Cargo.toml,build.rs,src,assets}
 )

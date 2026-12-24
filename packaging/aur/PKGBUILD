@@ -3,14 +3,14 @@ pkgname=yubikey-touch-dialog
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Desktop touch reminders for WebAuthn and SSH with FIDO security keys'
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
+url='https://github.com/JoseGalRe/yubikey-touch-dialog'
 license=('MIT' 'ISC')
 depends=('glibc' 'glib2' 'gtk4' 'libadwaita>=1.5' 'libgcc' 'pango')
 makedepends=('cargo')
 install="$pkgname.install"
-# Replace the local archive with its public release URL before AUR submission.
-source=("$pkgname-$pkgver.tar.gz" "$pkgname.service")
-sha256sums=('eb35332c53c8c9e540e80c8341ffbf59218afb508abb00400452539295e782b7'
+source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz" "$pkgname.service")
+sha256sums=('c0a3539f68a9f820f889e5e9ea0600f3686c88ae48944f97973d903adb9ba07a'
             '1544ffb5595ac738dc8b9b7e6ac57edf0060c5f8471f6bda4fc2061fd8ddd7e2')
 
 prepare() {
@@ -37,5 +37,6 @@ package() {
     install -Dm644 "$srcdir/$pkgname.service" "$pkgdir/usr/lib/systemd/user/$pkgname.service"
     install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD_PARTY_NOTICES
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/docs/assets" docs/assets/*
     install -Dm644 packaging/aur/README.md "$pkgdir/usr/share/doc/$pkgname/packaging/aur/README.md"
 }

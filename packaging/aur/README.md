@@ -41,14 +41,18 @@ For desktops without `graphical-session.target`, start `yubikey-touch-dialog --f
 
 ## Prepare an AUR submission
 
-The local recipe needs a public upstream URL and a downloadable source archive before submission.
 Keep `pkgver` in sync with the Cargo workspace version. Reset `pkgrel` to `1` for a new release and increment it
 for packaging-only updates. Review the archive contents with `tar -tf` before publishing.
 
-1. Publish the exact generated `.tar.gz` as a release asset. Set `url` in `PKGBUILD` to the upstream project page.
-2. Replace the local archive entry in `source` with its HTTPS release URL, retaining the archive filename.
-3. Verify the release contents, update the checksums with `updpkgsums` from `pacman-contrib`, and regenerate metadata
-   with `makepkg --printsrcinfo > .SRCINFO`. Confirm `makepkg --verifysource` works in a fresh directory.
+1. Before tagging, regenerate the local archive with `bash packaging/aur/prepare-source.sh` from the repository root.
+   From `packaging/aur`, review both source files, run `updpkgsums` (pacman-contrib) and `makepkg --printsrcinfo > .SRCINFO`.
+   Include both metadata files in the tagged commit. Use the default local `SRCDEST` to avoid stale downloads.
+2. Enable immutable releases in the GitHub repository settings before pushing a `v<version>` tag (for example `v0.1.0`).
+   The Publish workflow checks the tag, builds executables, `.deb` and Arch packages for x86-64 and ARM64, and uploads them with the
+   exact source archive and `SHA256SUMS` to a draft. It verifies the uploads before publishing. A retry can finish
+   a draft. A published release requires a new version for any file changes.
+3. After publication, confirm `makepkg --verifysource` works in a fresh directory containing the four files below.
+   Use the release asset URL in `PKGBUILD`. GitHub's automatic source archives have different contents.
 4. Build in a clean Arch chroot and run `namcap` on the recipe and the package.
 5. Submit only `PKGBUILD`, `.SRCINFO`, `yubikey-touch-dialog.install`, and `yubikey-touch-dialog.service` to the AUR repository.
    Keep the source archive, binaries and build directories out of AUR Git.
