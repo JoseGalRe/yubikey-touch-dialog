@@ -38,12 +38,18 @@ case "$arch" in
 esac
 
 docker run --rm -v "$PWD/packaging/aur:/work" -w /work "$image" /bin/bash -euo pipefail -c '
+    pacman_args=(-Syu --needed --noconfirm)
+
     if [[ $(uname -m) == aarch64 ]]; then
         pacman-key --init
         pacman-key --populate archlinuxarm
         echo "Server = https://mirrors.dotsrc.org/archlinuxarm/\$arch/\$repo" > /etc/pacman.d/mirrorlist
+
+        # The hosted ARM runner rejects Landlock rules inside this container.
+        pacman_args+=(--disable-sandbox-filesystem)
     fi
-    pacman -Syu --needed --noconfirm base-devel rust gtk4 libadwaita glib2-devel
+
+    pacman "${pacman_args[@]}" base-devel rust gtk4 libadwaita glib2-devel
     useradd -m builder
     chown builder /work
     runuser -u builder -- makepkg --printsrcinfo | diff -u .SRCINFO -
