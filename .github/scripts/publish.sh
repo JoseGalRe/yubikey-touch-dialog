@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tag=$GITHUB_REF_NAME
+tag=$RELEASE_TAG
 repo=$GITHUB_REPOSITORY
 api="repos/$repo"
 commit=$(git rev-parse HEAD)

@@ -3,7 +3,7 @@ set -euo pipefail
 
 arch=$(uname -m)
 name=yubikey-touch-dialog
-version=${GITHUB_REF_NAME#v}
+version=${RELEASE_TAG#v}
 archive="$name-$version.tar.gz"
 
 bash packaging/aur/prepare-source.sh
@@ -23,7 +23,9 @@ case "$arch" in
         url=https://mirrors.dotsrc.org/archlinuxarm/os/ArchLinuxARM-aarch64-latest.tar.gz
         keyring=https://raw.githubusercontent.com/archlinuxarm/archlinuxarm-keyring/91e6b11698f8df66042d56aaa56fbe9c9263847d
 
-        curl -fsSL --retry 3 "$keyring/archlinuxarm.gpg" -o "$work/keys.gpg"
+        # The upstream .gpg file is ASCII-armored; gpgv expects a binary keyring.
+        curl -fsSL --retry 3 "$keyring/archlinuxarm.gpg" |
+            gpg --batch --dearmor --output "$work/keys.gpg"
         curl -fsSL --retry 3 "$url.sig" -o "$work/rootfs.sig"
         curl -fsSL --retry 3 "$url" -o "$work/rootfs.tar.gz"
 
