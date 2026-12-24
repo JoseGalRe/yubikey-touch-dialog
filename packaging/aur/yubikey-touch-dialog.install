@@ -1,0 +1,17 @@
+post_install() {
+    printf '%s\n' \
+        'To enable YubiKey touch reminders for your account, run these commands' \
+        'in your graphical session without sudo:' \
+        '  systemctl --user daemon-reload' \
+        '  systemctl --user enable --now yubikey-touch-dialog.service' \
+        'Preview the reminder: yubikey-touch-dialog --demo' \
+        'Setup guide: /usr/share/doc/yubikey-touch-dialog/packaging/aur/README.md'
+}
+
+post_upgrade() {
+    printf '%s\n' \
+        'If the monitor is running, wait for any pending authentication to finish,' \
+        'then run these commands in your graphical session without sudo:' \
+        '  systemctl --user daemon-reload' \
+        '  systemctl --user try-restart yubikey-touch-dialog.service'
+}

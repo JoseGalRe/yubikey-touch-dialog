@@ -1,0 +1,21 @@
+pkgbase = yubikey-touch-dialog
+	pkgdesc = Desktop touch reminders for WebAuthn and SSH with FIDO security keys
+	pkgver = 0.1.0
+	pkgrel = 1
+	install = yubikey-touch-dialog.install
+	arch = x86_64
+	license = MIT
+	license = ISC
+	makedepends = cargo
+	depends = glibc
+	depends = glib2
+	depends = gtk4
+	depends = libadwaita>=1.5
+	depends = libgcc
+	depends = pango
+	source = yubikey-touch-dialog-0.1.0.tar.gz
+	source = yubikey-touch-dialog.service
+	sha256sums = eb35332c53c8c9e540e80c8341ffbf59218afb508abb00400452539295e782b7
+	sha256sums = 1544ffb5595ac738dc8b9b7e6ac57edf0060c5f8471f6bda4fc2061fd8ddd7e2
+
+pkgname = yubikey-touch-dialog

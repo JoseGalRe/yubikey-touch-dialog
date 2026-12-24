@@ -1,0 +1,41 @@
+# Maintainer: YubiKey Touch Dialog contributors
+pkgname=yubikey-touch-dialog
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Desktop touch reminders for WebAuthn and SSH with FIDO security keys'
+arch=('x86_64')
+license=('MIT' 'ISC')
+depends=('glibc' 'glib2' 'gtk4' 'libadwaita>=1.5' 'libgcc' 'pango')
+makedepends=('cargo')
+install="$pkgname.install"
+# Replace the local archive with its public release URL before AUR submission.
+source=("$pkgname-$pkgver.tar.gz" "$pkgname.service")
+sha256sums=('eb35332c53c8c9e540e80c8341ffbf59218afb508abb00400452539295e782b7'
+            '1544ffb5595ac738dc8b9b7e6ac57edf0060c5f8471f6bda4fc2061fd8ddd7e2')
+
+prepare() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target host-tuple
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo build --frozen --release --workspace
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo test --frozen --release --workspace
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 "$srcdir/$pkgname.service" "$pkgdir/usr/lib/systemd/user/$pkgname.service"
+    install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" LICENSE THIRD_PARTY_NOTICES
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 packaging/aur/README.md "$pkgdir/usr/share/doc/$pkgname/packaging/aur/README.md"
+}
