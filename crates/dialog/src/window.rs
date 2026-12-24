@@ -43,7 +43,6 @@ fn confirm(window: &adw::Window, pid: i32, button: &gtk::Button, waiting: &gtk::
 
         button.set_visible(false);
 
-
         let mut output = io::stdout().lock();
         let message = if output.write_all(b"!").and_then(|_| output.flush()).is_ok() {
             TEXT.requesting

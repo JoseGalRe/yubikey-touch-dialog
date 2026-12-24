@@ -63,7 +63,9 @@ impl Window {
             return Ok(false);
         }
 
-        if response[0] == b'!' && let Some(target) = self.target.take() {
+        if response[0] == b'!'
+            && let Some(target) = self.target.take()
+        {
             let status = match target.interrupt(detector) {
                 Ok(()) => b'+',
                 Err(error) => {
