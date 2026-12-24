@@ -20,7 +20,7 @@ env:
 jobs:
   build:
     if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
-    strategy:
+    strategy: &linux-matrix
       fail-fast: false
       matrix:
         include:
@@ -32,26 +32,52 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Use tagged sources with the current release scripts
+      - &retry
+        name: Use tagged sources with the current release scripts
         if: github.event_name == 'workflow_dispatch'
         run: bash .github/scripts/checkout-release.sh
 
-      - name: Check the release tag against Cargo
+      - &check-tag
+        name: Check the release tag against Cargo
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         run: |
           version=$(cargo metadata --locked --no-deps --format-version 1 |
             jq -er '.packages[] | select(.name == "yubikey-touch-dialog") | .version')
-          [[ "$RELEASE_TAG" == "v$version" && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+
+          if [[ "$RELEASE_TAG" != "v$version" || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable vX.Y.Z tag matching Cargo version $version." >&2
+            exit 1
+          fi
 
       - name: Install GTK build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libadwaita-1-dev libgtk-4-dev libglib2.0-dev-bin pkg-config dpkg-dev
+          sudo apt-get clean
+
+      - name: Identify the Rust toolchain and native libraries
+        id: toolchain
+        run: |
+          fingerprint=$({
+            rustc -vV
+            dpkg-query -W libadwaita-1-dev libgtk-4-dev libglib2.0-dev
+          } | sha256sum)
+          echo "id=${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Ubuntu Cargo dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: cargo-ubuntu24-${{ matrix.arch }}-${{ steps.toolchain.outputs.id }}-${{ hashFiles('Cargo.lock', '**/Cargo.toml', 'Cargo.toml') }}
 
       - name: Check the workspace
         run: |
@@ -62,23 +88,45 @@ jobs:
 
       - name: Package the native binary and verify the deb
         run: |
-          test "$(uname -m)" = "${{ matrix.arch }}"
-          bash packaging/deb/build.sh
+          if [[ $(uname -m) != "${{ matrix.arch }}" ]]; then
+            echo "Expected a native ${{ matrix.arch }} runner." >&2
+            exit 1
+          fi
 
-      - name: Build the native Arch package from the release archive
-        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
-        run: bash .github/scripts/build-arch.sh
+          bash packaging/deb/build.sh
+          # Keep dependencies in the cache, but always rebuild the workspace.
+          cargo clean --locked -p yubikey-detector -p yubikey-touch-dialog
+          cargo clean --locked --release -p yubikey-detector -p yubikey-touch-dialog
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         with:
-          name: release-${{ matrix.arch }}
+          name: release-ubuntu-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  arch:
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    strategy: *linux-matrix
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - *checkout
+      - *retry
+      - *check-tag
+      - name: Build the native Arch package from the release archive
+        run: bash .github/scripts/build-arch.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-arch-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
 
   release:
     if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    needs: build
+    needs: [build, arch]
     runs-on: ubuntu-24.04
     concurrency:
       group: release-${{ inputs.tag || github.ref_name }}
@@ -86,13 +134,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Use tagged sources with the current release scripts
-        if: github.event_name == 'workflow_dispatch'
-        run: bash .github/scripts/checkout-release.sh
+      - *checkout
+      - *retry
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: release-*
