@@ -14,6 +14,18 @@ check_tag() {
 }
 
 check_tag
+notes=$(mktemp)
+trap 'rm -f -- "$notes"' EXIT
+awk -v version="${tag#v}" '
+    /^## / { selected = ($2 == "[" version "]"); next }
+    /^\[[^]]+\]: / { next }
+    selected { print }
+' CHANGELOG.md > "$notes"
+if ! grep -q '[^[:space:]]' "$notes"; then
+    echo "No changelog entry for $tag." >&2
+    exit 1
+fi
+
 cd dist
 
 name=yubikey-touch-dialog
@@ -41,7 +53,7 @@ if [[ $(jq -r .draft <<< "$release") == false ]]; then
 fi
 
 if [[ $release == '{}' ]]; then
-    gh release create "$tag" --repo "$repo" --draft --verify-tag --generate-notes --title "$tag"
+    gh release create "$tag" --repo "$repo" --draft --verify-tag --notes-file "$notes" --title "$tag"
 else
     jq -e --argjson expected "$(printf '%s\n' "${files[@]}" | jq -R . | jq -s .)" \
         '([.assets[].name] - $expected) == []' <<< "$release" >/dev/null
