@@ -35,27 +35,85 @@ elsewhere still get reminders without the interrupt action.
 
 ## Install a release
 
-Download `SHA256SUMS` and the file for your system from [GitHub Releases](https://github.com/JoseGalRe/yubikey-touch-dialog/releases).
-Keep both in the same directory. Verify the file before running or installing it:
+Choose one installation method:
+
+- [Ubuntu 24.04](#ubuntu-2404) — install a `.deb` with APT.
+- [Arch Linux and Omarchy](#arch-linux-and-omarchy) — install a `.pkg.tar.zst` with pacman.
+- [Standalone executable](#standalone-executable) — run without installing a system package.
+
+From the [latest release](https://github.com/JoseGalRe/yubikey-touch-dialog/releases/latest), download
+`SHA256SUMS` and **one** file matching your system below. Put both in a new, empty directory.
+Open a terminal there and verify the download:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
 ```
 
-Check that your chosen file is listed as `OK`.
+Continue only if your file is listed as `OK`. Keep its original filename until verification is complete.
 
-- **Linux x86-64 or ARM64:** Download the executable ending in `-linux-x86_64` or `-linux-aarch64` to match `uname -m`.
-  Rename it to `yubikey-touch-dialog`, run `chmod +x yubikey-touch-dialog`, then `./yubikey-touch-dialog --demo`.
-  The executable dynamically links to system libraries, including GTK 4.10+ and libadwaita 1.5+.
-- **Ubuntu 24.04:** Choose the `.deb` matching `dpkg --print-architecture` (`amd64` or `arm64`).
-  Run `sudo apt install ./<filename>.deb` with the downloaded filename.
-- **Arch Linux or Arch Linux ARM:** Choose the `.pkg.tar.zst` matching `uname -m` (`x86_64` or `aarch64`).
-  Run `sudo pacman -U ./<filename>.pkg.tar.zst` with the downloaded filename.
+### Ubuntu 24.04
 
-Both standalone executables and `.deb` packages are built on Ubuntu 24.04. Other distributions need compatible
-system libraries. Both package formats include the optional [systemd user service](#start-at-login).
+Run `dpkg --print-architecture`. Download the file ending in `_amd64.deb` for `amd64` or `_arm64.deb` for `arm64`.
+After verification, install the package and preview the dialog:
 
-## Build and run
+```sh
+sudo apt install ./yubikey-touch-dialog_*_"$(dpkg --print-architecture)".deb
+yubikey-touch-dialog --demo
+```
+
+To receive reminders automatically, [enable the user service](#start-at-login).
+
+### Arch Linux and Omarchy
+
+Run `uname -m`. Download the file ending in `-x86_64.pkg.tar.zst` for `x86_64` or `-aarch64.pkg.tar.zst` for `aarch64`.
+After verification, install the package and preview the dialog:
+
+```sh
+sudo pacman -U ./yubikey-touch-dialog-*-"$(uname -m)".pkg.tar.zst
+yubikey-touch-dialog --demo
+```
+
+The package installs system-wide. Each user can [enable the monitor at login](#start-at-login).
+
+### Standalone executable
+
+Run `uname -m`. Download the file ending in `-linux-x86_64` or `-linux-aarch64` to match the result.
+The executable is built on Ubuntu 24.04 and requires compatible system libraries, including GTK 4.10+
+and libadwaita 1.5+.
+
+After verification, run these commands as your regular user:
+
+```sh
+mv ./yubikey-touch-dialog-*-linux-"$(uname -m)" ./yubikey-touch-dialog
+chmod +x ./yubikey-touch-dialog
+./yubikey-touch-dialog --demo
+./yubikey-touch-dialog --fido
+```
+
+Close the preview to start monitoring. Press `Ctrl+C` to stop. For automatic startup, add the executable's
+absolute path followed by `--fido` to your desktop's autostart settings.
+
+## Start at login
+
+Both packages include a systemd user service. In a desktop session that starts `graphical-session.target`,
+run these commands **without `sudo`**:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now yubikey-touch-dialog.service
+systemctl --user is-active yubikey-touch-dialog.service
+```
+
+The last command should print `active`. To stop the monitor and disable automatic startup, run
+`systemctl --user disable --now yubikey-touch-dialog.service`.
+
+If your desktop does not start `graphical-session.target`, add `/usr/bin/yubikey-touch-dialog --fido`
+to its autostart settings instead. Use only one startup method per session to avoid duplicate reminders.
+
+The package leaves existing user units and overrides in place. Check `systemctl --user cat yubikey-touch-dialog.service`
+if your session still runs a manually installed binary.
+
+## Build from source
 
 Install Rust with Cargo, `pkg-config`, `glib-compile-resources`, and the development files for GTK 4.10 or later
 and libadwaita 1.5 or later.
@@ -72,18 +130,6 @@ target/release/yubikey-touch-dialog --fido
 - `--demo` previews the reminder without accessing a key.
 - `--fido` starts the monitor. This is also the default when you omit the arguments.
   Run one monitor per desktop session as your regular user to avoid duplicate reminders.
-
-## Start at login
-
-After installing a package, enable the monitor in a desktop session that starts `graphical-session.target`:
-
-```sh
-systemctl --user daemon-reload
-systemctl --user enable --now yubikey-touch-dialog.service
-```
-
-The package leaves existing user units and overrides in place. Check `systemctl --user cat yubikey-touch-dialog.service`
-if your session still runs a manually installed binary. The packaged unit runs `/usr/bin/yubikey-touch-dialog --fido`.
 
 ## Language
 
